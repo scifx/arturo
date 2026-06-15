@@ -19,17 +19,16 @@ import os
 # Compilation & Linking
 #=======================================
 
-{.passC: "-I" & parentDir(currentSourcePath()) .}
+const
+  linenoiseBaseDir = parentDir(currentSourcePath())
+  linenoiseCFlags = "-I" & linenoiseBaseDir & " -DUSE_UTF8"
 
-# TODO(extras/linenoise) UTF-8 support not working properly
-#  should add -DUSE_UTF8 for UTF-8 support
-#  to all following lines
-#  the problem is that - although it "works" - different characters are not shown at all:
-#  e.g. accented characters, or ø - our symbol for null
-#  labels: bug, 3rd-party, repl
-{.compile("linenoise/linenoise.c", "-I" & parentDir(currentSourcePath())).}
-{.compile("linenoise/stringbuf.c", "-I" & parentDir(currentSourcePath())).}
-{.compile("linenoise/utf8.c", "-I" & parentDir(currentSourcePath())).}
+{.passC: linenoiseCFlags.}
+
+# Compile all linenoise sources with UTF-8 support enabled.
+{.compile("linenoise/linenoise.c", linenoiseCFlags).}
+{.compile("linenoise/stringbuf.c", linenoiseCFlags).}
+{.compile("linenoise/utf8.c", linenoiseCFlags).}
 
 #=======================================
 # Types
