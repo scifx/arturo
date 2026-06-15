@@ -155,8 +155,15 @@
 
 /* ctrl('A') -> 0x01 */
 #define ctrl(C) ((C) - '@')
-/* meta('a') ->  0xe1 */
-#define meta(C) ((C) | 0x80)
+
+/*
+ * meta('a') used to map to 0xe1, which collides with real Unicode
+ * code points when USE_UTF8 is enabled (for example á/é/ø and many
+ * other Latin-1 characters). Use a private negative keycode range
+ * instead, just like SPECIAL_* does.
+ */
+#define meta(C) (-1000 - (unsigned char)(C))
+#define is_meta_lower(C) ((C) <= meta('a') && (C) >= meta('z'))
 
 /* Use -ve numbers here to co-exist with normal unicode chars */
 enum {
@@ -573,9 +580,10 @@ static int fd_read(struct current *current)
     if (read(current->fd, &buf[0], 1) != 1) {
         return -1;
     }
-    n = utf8_charlen(buf[0]);
+    n = utf8_charlen((unsigned char)buf[0]);
     if (n < 1) {
-        return -1;
+        /* Invalid UTF-8 start byte: degrade gracefully to single byte. */
+        return (unsigned char)buf[0];
     }
     for (i = 1; i < n; i++) {
         if (read(current->fd, &buf[i], 1) != 1) {
@@ -1536,8 +1544,10 @@ static int reverseIncrementalSearch(struct current *current)
             searchdir = 1;
             skipsame = 1;
         }
-        else if (c >= ' ' && c <= '~') {
-            /* >= here to allow for null terminator */
+        else if (c >= ' ' && c != CHAR_DELETE) {
+            /* Accept any printable/non-control character, not just ASCII,
+             * so UTF-8 history search works as expected.
+             */
             if (rlen >= (int)sizeof(rbuf) - MAX_UTF8_LEN) {
                 continue;
             }
@@ -1817,7 +1827,7 @@ history_navigation:
             refreshLine(current);
             break;
         default:
-            if (c >= meta('a') && c <= meta('z')) {
+            if (is_meta_lower(c)) {
                 /* Don't insert meta chars that are not bound */
                 break;
             }
